@@ -10,7 +10,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -26,14 +26,29 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
+      - name: Prepare web files
+        run: |
+          mkdir -p www
+          if [ -f index.html ] && [ ! -f www/index.html ]; then cp index.html www/index.html; fi
+          test -f www/index.html || (echo "index.html not found. Put it in repo root or in www/" && exit 1)
+
+      - name: Create Capacitor project files
+        run: |
+          rm -f package.json package-lock.json capacitor.config.json
+          echo "{\"name\":\"hsc-flashcard\",\"version\":\"1.0.0\",\"private\":true}" > package.json
+          npm install --no-audit --no-fund --legacy-peer-deps @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/filesystem@6 @capacitor/share@6
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.hsc.flashcard",
+            "appName": "HSC Flashcard",
+            "webDir": "www"
+          }
+          EOF
 
       - name: Add Android platform
-        run: npx cap add android
-
-      - name: Sync web files
-        run: npx cap sync android
+        run: |
+          npx cap add android
+          npx cap sync android
 
       - name: Build debug APK
         working-directory: android
