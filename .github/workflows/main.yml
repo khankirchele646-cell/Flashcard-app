@@ -28,9 +28,29 @@ jobs:
 
       - name: Prepare web files
         run: |
+          echo "Files in repo:"
+          find . -type f -not -path "./.git/*" -not -path "./node_modules/*" | head -50
+          find_html() {
+            find "$1" -type f -iname "*.html" -not -path "*/.git/*" -not -path "*/node_modules/*" -not -path "*/android/*" -not -path "./www/*" -not -path "*/__MACOSX/*" | head -1
+          }
+          SRC=$(find_html .)
+          if [ -z "$SRC" ]; then
+            echo "No .html found. Trying to unzip .zip files..."
+            mkdir -p /tmp/unz
+            i=0
+            find . -type f -iname "*.zip" -not -path "./.git/*" -not -path "./node_modules/*" | while read -r z; do
+              i=$((i+1)); mkdir -p "/tmp/unz/$i"; unzip -o -q "$z" -d "/tmp/unz/$i" || true
+            done
+            SRC=$(find_html /tmp/unz)
+          fi
+          if [ -z "$SRC" ] && [ -f www/index.html ]; then SRC=www/index.html; fi
+          if [ -z "$SRC" ]; then echo "ERROR: no .html file (or zip containing one) found in repository"; exit 1; fi
+          echo "Using: $SRC"
+          mkdir -p /tmp/webtmp
+          cp "$SRC" /tmp/webtmp/index.html
+          rm -rf www
           mkdir -p www
-          if [ -f index.html ] && [ ! -f www/index.html ]; then cp index.html www/index.html; fi
-          test -f www/index.html || (echo "index.html not found. Put it in repo root or in www/" && exit 1)
+          cp /tmp/webtmp/index.html www/index.html
 
       - name: Create Capacitor project files
         run: |
